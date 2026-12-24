@@ -1,0 +1,10 @@
+/* 七種食物小圖標，48x48。用 currentColor 畫線，--f 填色，單色印章也看得清楚 */
+const ICON={
+飯:'<path d="M9 23C10 13 18 9 24 9s14 4 15 14z" fill="var(--f)"/><path d="M5 23H43C43 33 36 39 31 40H17C12 39 5 33 5 23Z" fill="var(--g)"/><path d="M16 42H32"/><path d="M18 16l3-2M25 14l3 2M22 19l3-1M31 19l2 1" stroke-width="2.200"/>',
+麵:'<path d="M5 24H43C43 34 36 39 31 40H17C12 39 5 34 5 24Z" fill="var(--g)"/><path d="M16 42H32"/><path d="M12 24V11M18 24V9M24 24V10" stroke-width="2.600"/><path d="M8 12L42 5M9 16L43 11" stroke-width="2.800"/><path d="M31 24q0-7 5-7t5 7" fill="var(--f)"/>',
+鍋:'<path d="M8 20H40V31Q40 39 32 39H16Q8 39 8 31Z" fill="var(--g)"/><path d="M8 25H3.500M40 25H44.500" stroke-width="4"/><path d="M5 20H43" stroke-width="3.600"/><path d="M17 14q-4-4 0-8M25 14q-4-4 0-8M33 14q-4-4 0-8" stroke-width="2.600"/>',
+異:'<path d="M5 13Q24 3 43 13L24 43Z" fill="var(--f)"/><path d="M5 13Q24 21 43 13" /><circle cx="19" cy="24" r="2.900" fill="currentColor" stroke="none"/><circle cx="28" cy="22" r="2.900" fill="currentColor" stroke="none"/><circle cx="24" cy="32" r="2.700" fill="currentColor" stroke="none"/>',
+合:'<path d="M7 24H41V36Q41 40 37 40H11Q7 40 7 36Z" fill="var(--g)"/><path d="M7 32H41" stroke-width="2.200"/><path d="M10 24q0-10 7-10 5 0 7 5 2-5 7-5 7 0 7 10z" fill="var(--f)"/><path d="M17 14v4M31 14v4" stroke-width="2.200"/><path d="M4 24H44" stroke-width="3.400"/><path d="M20 8q-2-2 0-4M28 8q-2-2 0-4" stroke-width="2.200"/>',
+早:'<path d="M8 21Q3 9 15 9H33Q45 9 40 21V37Q40 40 37 40H11Q8 40 8 37Z" fill="var(--f)"/><path d="M16 29q0-7 8-7t8 5-6 7-10-1Z" fill="var(--g)" stroke-width="2.400"/><circle cx="24" cy="27.500" r="2.600" fill="currentColor" stroke="none"/>',
+甜:'<path d="M5 25H43C43 34 36 39 31 40H17C12 39 5 34 5 25Z" fill="var(--g)"/><path d="M16 42.500H32"/><circle cx="15" cy="20" r="6.200" fill="var(--f)"/><circle cx="33" cy="20" r="6.200" fill="var(--f)"/><circle cx="24" cy="15" r="6.600" fill="var(--f)"/><path d="M5 25H43"/>'};
+if(typeof module!=="undefined") module.exports=ICON;

@@ -1,0 +1,235 @@
+"use strict";
+const $=id=>document.getElementById(id), DAYS=["週日","週一","週二","週三","週四","週五","週六"];
+const KINDS={飯:"飯食",麵:"麵食",鍋:"火鍋",異:"異國",合:"合菜",早:"早午餐",甜:"甜點"}, SWEET="甜", LUCKY=1/15;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store={get(k,d){try{return JSON.parse(localStorage.getItem("shicai-"+k))??d}catch{return d}},set(k,v){try{localStorage.setItem("shicai-"+k,JSON.stringify(v))}catch{}}};
+const calm=matchMedia("(prefers-reduced-motion: reduce)").matches, wide=matchMedia("(min-width: 860px)"), night=()=>document.body.dataset.sky==="night";
+const buzz=t=>{try{navigator.vibrate?.(t)}catch{}}, rnd=a=>a[Math.floor(Math.random()*a.length)];
+let tt; function say(t){ $("say").textContent=t; clearTimeout(tt); tt=setTimeout(()=>$("say").textContent="",3200); }
+
+const ico=(k,c="")=>`<svg class="fi ${c}" viewBox="0 0 48 48" aria-hidden="true">${ICON[k]}</svg>`;
+
+/* ---------- 營業時間（一律用台灣時間） ---------- */
+const hm=m=>String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0"), tw=(at=Date.now())=>new Date(at+288e5);
+const ranges=t=>[...String(t||"").matchAll(/(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})/g)].map(r=>{const a=+r[1]*60+ +r[2];let b=+r[3]*60+ +r[4];if(b<=a)b+=1440;return[a,b]}).sort((x,y)=>x[0]-y[0]);
+function status(s,at=Date.now()){
+  const t=tw(at),d=t.getUTCDay(),m=t.getUTCHours()*60+t.getUTCMinutes();
+  if(!s.week.some(Boolean)) return {open:false,none:true,text:"營業時間未確認",brief:"時間未定",orb:["時間","未定"]};
+  const today=ranges(s.week[d]), on=[...ranges(s.week[(d+6)%7]).map(r=>[r[0]-1440,r[1]-1440]),...today].find(r=>m>=r[0]&&m<r[1]);
+  if(on){const left=on[1]-m;return left<=30?{open:true,soon:true,text:`快打烊，剩 ${left} 分鐘`,brief:"快打烊",orb:["開到",hm(on[1])],left}:{open:true,text:`營業到 ${hm(on[1])}`,brief:`到 ${hm(on[1])}`,orb:["開到",hm(on[1])],left}}
+  const next=today.find(r=>r[0]>m); if(next) return {open:false,text:`${today[0][0]<m?"休息中，":""}${hm(next[0])} 開`,brief:`${hm(next[0])} 開`,orb:[hm(next[0]),"才開"]};
+  for(let i=1;i<8;i++){const r=ranges(s.week[(d+i)%7])[0]; if(r){const w=i===1?"明天":DAYS[(d+i)%7];return {open:false,text:`${today.length?"今天打烊了":"今天公休"}，${w} ${hm(r[0])} 開`,brief:`${w} ${hm(r[0])}`,orb:[w,hm(r[0])]}}}
+  return {open:false,text:"暫停營業",brief:"暫停",orb:["暫停","營業"]};
+}
+
+/* ---------- 狀態 ---------- */
+const shops=SHOPS, byId=new Map(shops.map(s=>[s.id,s])), ST=new Map(GEO.st.map(([n,y,x])=>[n,[y,x]]));
+const meters=(a,b)=>Math.hypot((a[0]-b[0])*110900,(a[1]-b[1])*100900), far=d=>d<950?`${Math.max(50,Math.round(d/50)*50)} 公尺`:`${(d/1000).toFixed(1)} 公里`;
+for(const s of shops){ let b=[1e9]; for(const [n,p] of ST){const d=meters([s.lat,s.lng],p); if(d<b[0]) b=[d,n]} s.sta=b[1]; s.staD=b[0]*1.2; s.dist=(s.addr.match(/市(.{1,3}?區)/)||[])[1]||""; }
+let diet={egg:true,milk:true,five:false,unsure:true,mix:true,...store.get("diet",{})}, where=store.get("where","any"), sta=store.get("sta",null), kinds=new Set(), me=null, meAt=0;
+if(!ST.has(sta)){ sta=null; if(where==="sta") where="any"; }
+const price=s=>s.hi?`約 ${s.lo?Math.round((s.lo+s.hi)/200)*100:150} 元`:"";
+/* 吃法：查得到就照查到的，查不到就看「還沒問過的店」要不要抽。has：1 有、0 沒有、undefined 還不知道 */
+const has=(s,k)=>s[k]??(s.veg==="純素"&&k!=="five"?0:undefined);
+function eats(s){ if(s.veg==="葷素"&&!diet.mix) return false; for(const k of ["egg","milk","five"]) if(!diet[k]){ const v=has(s,k); if(v===1||(v===undefined&&!diet.unsure)) return false; } return true; }
+const NAME={egg:"蛋",milk:"奶",five:"五辛"};
+function askText(s){ const q=["egg","milk","five"].filter(k=>!diet[k]&&has(s,k)===undefined).map(k=>NAME[k]); return [s.vt,q.length?`有沒有${q.join("、")}，請先問店家`:""].filter(Boolean).join("；")||(s.veg==="葷素"?"點餐記得說吃素":""); }
+/* 卡片上的章：最多三個，查不到的才寫「先問」 */
+function stamps(s){ const o=[], st=status(s); if(st.soon) o.push("!快打烊"); if(s.veg==="葷素") o.push("葷素都有"); if(s.veg==="純素") o.push("純素"); (s.vs||[]).forEach(t=>o.push(t));
+  const q=["egg","milk"].filter(k=>!diet[k]&&has(s,k)===undefined).map(k=>NAME[k]).join(""); if(q) o.push("先問"+q); if(!diet.five&&has(s,"five")===undefined) o.push("先問五辛"); return o.slice(0,3); }
+const origin=()=>where==="near"?me:where==="sta"&&sta?ST.get(sta):null;
+const kindOk=(s,k=kinds)=>k.size?k.has(s.k):s.k!==SWEET, base=()=>shops.filter(eats);
+/* 先找附近有開的；不夠就一圈一圈放寬，再不夠才放寬種類，最後才抽沒開的 */
+function pool(skip=[]){
+  const o=origin(), R=o?(where==="near"?[1500,3000,6000,10000,1/0]:[1000,2000,4000,8000,1/0]):[1/0], all=base().filter(s=>!skip.includes(s.id));
+  const pickIn=(l,k)=>{ const c=l.filter(s=>kindOk(s,k)), inR=r=>c.filter(s=>!o||meters(o,[s.lat,s.lng])<=r);
+    for(const need of [3,1]) for(const r of R.slice(0,o?-1:1)){ const p=inR(r); if(p.length>=need) return {p,r}; } return c.length?{p:c,r:1/0}:null; };
+  const openL=all.filter(s=>status(s).open), any=new Set();
+  let g=pickIn(openL,kinds); if(g) return {...g,first:R[0],open:true};
+  if(kinds.size&&(g=pickIn(openL,any))) return {...g,first:R[0],open:true,loose:true};
+  g=pickIn(all,kinds)||pickIn(all,any); return g?{...g,first:R[0],open:false}:null;
+}
+function why(g){ const n=where==="sta"?sta+"站":"附近";
+  if(!g.open) return skipAll?"有開的都抽過了，這家現在沒開":"現在都打烊了，先抽一家改天去";
+  if(g.loose) return `${[...kinds].map(k=>KINDS[k]).join("、")}現在都沒開，換別的種類`;
+  if(g.r>g.first) return g.r===1/0?`${n}現在沒店開，放寬到整個雙北`:`${n}店不多，放寬到 ${g.r/1000} 公里`; return ""; }
+let skipAll=false;
+
+/* ---------- 地圖 ---------- */
+const TOWN=L.latLngBounds([24.925,121.40],[25.215,121.665]);
+const map=L.map("map",{zoomControl:false,maxZoom:17,minZoom:10.5,zoomSnap:.25,maxBounds:TOWN.pad(.25),maxBoundsViscosity:.8,renderer:L.svg({padding:.6})}).setView([25.055,121.535],12);
+map.attributionControl.setPosition("topleft").setPrefix(false).addAttribution('© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>');
+for(const [n,z] of [["mt",210],["riv",220],["names",420]]){ const p=map.createPane(n); p.style.zIndex=z; p.style.pointerEvents="none"; }
+for(const m of MTS){ const svg=document.createElementNS("http://www.w3.org/2000/svg","svg"); svg.setAttribute("viewBox",`0 0 ${m.w} ${m.h}`); svg.setAttribute("preserveAspectRatio","none"); svg.setAttribute("class","mt"); svg.innerHTML=m.svg; L.svgOverlay(svg,m.b,{pane:"mt",interactive:false}).addTo(map); }
+const rr=L.svg({pane:"riv",padding:.6}), rivers=[], WID={淡水河:430,新店溪:190,景美溪:45,基隆河:150,大漢溪:250};
+for(const [n,l] of GEO.riv) for(const k of [1.45,1,.55]) rivers.push([L.polyline(curve(l),{renderer:rr,interactive:false,className:"riv",smoothFactor:.6,lineCap:"round",lineJoin:"round"}).addTo(map),WID[n]*k,k]);
+const roads=L.layerGroup(GEO.rd.flatMap(([n,ls])=>ls.map(l=>L.polyline(l,{interactive:false,className:"road",weight:1.4,smoothFactor:.5}))));
+const metro=GEO.ln.map(([n,c,l])=>L.polyline(curve(l.map(x=>ST.get(x))),{interactive:false,className:"mrt",weight:1.6,smoothFactor:.5}).addTo(map));
+const dots=new Map(); for(const [n,p] of ST) if(GEO.ln.some(l=>l[2].includes(n))) dots.set(n,L.circleMarker(p,{interactive:false,className:"sta",radius:2.2,weight:1.2,fillOpacity:1}).addTo(map));
+function curve(p){ const o=[]; for(let i=0;i<p.length-1;i++){ const a=p[Math.max(i-1,0)],b=p[i],c=p[i+1],d=p[Math.min(i+2,p.length-1)]; for(let j=0;j<6;j++){ const t=j/6,h=k=>.5*(2*b[k]+(c[k]-a[k])*t*.7+0) ; const m=k=>{const u=(c[k]-a[k])*.35,v=(d[k]-b[k])*.35,t2=t*t,t3=t2*t;return (2*t3-3*t2+1)*b[k]+(t3-2*t2+t)*u+(-2*t3+3*t2)*c[k]+(t3-t2)*v}; o.push([m(0),m(1)]); } } o.push(p.at(-1)); return o; }
+const pins=L.layerGroup().addTo(map), names=L.layerGroup().addTo(map), ring=L.layerGroup().addTo(map), spin=new Map(shops.map((s,i)=>[s.id,((i*37)%11-5)]));
+let current=null;
+const div=(html,o)=>L.divIcon({className:"",iconSize:[0,0],html,...o});
+function shown(){ return shops.filter(s=>eats(s)&&(kinds.size?kinds.has(s.k):true)||s===current); }
+function draw(){
+  const z=map.getZoom(), mpp=156543*Math.cos(25.05*Math.PI/180)/2**z, S=z<11.6?18.5:z<12.4?21:z<13.4?25:30;
+  for(const [p,w,k] of rivers) p.setStyle({weight:Math.max(w/mpp,(w>400?9:w>140?5:2.4)*(k>1?1.5:k))});
+  metro.forEach(p=>p.setStyle({weight:z<12.5?1.6:2.4})); dots.forEach((d,n)=>d.setRadius(where==="sta"&&n===sta?6:z<12.5?2.1:3.6));
+  dots.forEach((d,n)=>d.getElement()?.classList.toggle("on",where==="sta"&&n===sta));
+  z>=12.6?map.addLayer(roads):map.removeLayer(roads); roads.eachLayer(r=>r.setStyle({weight:z<13.6?1.3:z<15?2.6:4}));
+  /* 店章：太近的互相推開 */
+  pins.clearLayers(); names.clearLayers(); const l=shown(), P=l.map(s=>map.project([s.lat,s.lng],z)), Q=P.map(p=>p.clone()), D=S*1.1;
+  for(let it=0;it<140;it++){ let hit=false; for(let i=0;i<Q.length;i++) for(let j=0;j<i;j++){ let dx=Q[i].x-Q[j].x||.1*(i-j),dy=Q[i].y-Q[j].y||.1; const d=Math.hypot(dx,dy); if(d<D){ hit=true; const k=(D-d)/2/d; Q[i].x+=dx*k;Q[i].y+=dy*k;Q[j].x-=dx*k;Q[j].y-=dy*k; } }
+    if(!hit) break; Q.forEach((q,i)=>{ q.x+=(P[i].x-q.x)*.03; q.y+=(P[i].y-q.y)*.03; }); }
+  const used=Q.map(q=>[q.x-S/2-1,q.y-S/2-1,q.x+S/2+1,q.y+S/2+1]), free=b=>!used.some(u=>b[0]<u[2]&&b[2]>u[0]&&b[1]<u[3]&&b[3]>u[1]);
+  l.map((s,i)=>[s,Q[i],i]).sort((a,b)=>status(a[0]).open-status(b[0]).open).forEach(([s,q,i])=>{ let nm=""; if(z>=13.9||s===current){ const w=[...s.big].reduce((n,c)=>n+(c>"\u2e80"?15.5:8.5),0), b=[q.x+S/2+3,q.y-9,q.x+S/2+8+w,q.y+9]; if(free(b)||s===current){ used.push(b); nm=`<b style="--s:${S}px">${esc(s.big)}</b>`; } }
+    const op=status(s).open; const m=L.marker(map.unproject(q,z),{keyboard:true,title:s.name,alt:s.name,zIndexOffset:s===current?5000:op?500:0,icon:L.divIcon({className:`pin${op?"":" no"}${s===current?" cur":""}`,iconSize:[0,0],html:`<i style="--s:${S}px;--r:${spin.get(s.id)}deg">${ico(s.k)}</i>${nm}`})}).addTo(pins); m.on("click",e=>{ L.DomEvent.stop(e); go(s.id); }); });
+  if(me) L.marker(me,{interactive:false,keyboard:false,zIndexOffset:900,icon:L.divIcon({className:"pin me",iconSize:[0,0],html:'<i style="--s:20px;--r:0deg"></i>'})}).addTo(pins);
+  const put=(at,t,cls,w,h)=>{ const q=map.project(at,z), b=[q.x-w/2,q.y-h/2,q.x+w/2,q.y+h/2]; if(!free(b)) return false; used.push(b); L.marker(at,{pane:"names",interactive:false,keyboard:false,icon:div(`<span class="lb ${cls}">${t}</span>`)}).addTo(names); return true; };
+  if(where==="sta"&&sta){ const p=ST.get(sta),q=map.project(p,z),w=sta.length*16+22; for(const [x,y] of [[0,19],[0,-19],[w/2+10,0],[-w/2-10,0],[0,44],[0,-44],[w/2+30,20],[-w/2-30,20]]) if(put(map.unproject([q.x+x,q.y+y],z),sta.replace('/世貿','')+'站','me',w,22)) break; }
+  if(z>=13.4) for(const [n,p] of ST){ if(!dots.has(n)||(where==="sta"&&n===sta)) continue; const w=n.length*13.5+4, q=map.project(p,z); for(const [x,y] of [[0,15],[0,-15],[w/2+9,0],[-w/2-9,0]]) if(put(map.unproject([q.x+x,q.y+y],z),n,"",w,17)) break; }
+  if(z>=13.6) for(const [n,ls] of GEO.rd) for(const g of ls){ const a=g[0],b=g.at(-1),v=Math.abs(a[0]-b[0])>Math.abs(a[1]-b[1]),L1=n.length*15; for(const f of [.5,.3,.7,.15,.85]){ const i=Math.min(g.length-2,Math.floor(f*(g.length-1))),t=f*(g.length-1)-i; if(put([g[i][0]+(g[i+1][0]-g[i][0])*t,g[i][1]+(g[i+1][1]-g[i][1])*t],n,v?"v":"",v?16:L1,v?L1:16)) break; } }
+  if(z<13.4) for(const [n,y,x] of GEO.area) put([y,x],n,"area",n.length*22,22);
+  for(const m of MTS) if(m.n&&z<14.5) put(m.at,m.n,"mtn",18,m.n.length*17);
+}
+map.on("zoomend",draw); addEventListener("resize",()=>{ map.invalidateSize(); });
+const pad=()=>wide.matches?{paddingTopLeft:[460,40],paddingBottomRight:[130,40]}:{paddingTopLeft:[16,night()?84:24],paddingBottomRight:[16,$("dock").offsetHeight+14]};
+function fit(anim=true){ const o=origin(); if(o){ const r=where==="near"?1700:1200, b=L.latLng(o).toBounds(r*2); map.fitBounds(b,{...pad(),animate:anim&&!calm,maxZoom:15}); } else { const l=shown().filter(s=>kindOk(s)||kinds.size); map.fitBounds((l.length?l:shops).map(s=>[s.lat,s.lng]),{...pad(),animate:anim&&!calm,maxZoom:15}); } }
+function flyTo(s){ const z=Math.max(map.getZoom(),15), off=wide.matches?[-225,0]:[0,$("sheet").offsetHeight/2-20]; map.setView(map.unproject(map.project([s.lat,s.lng],z).add(off),z),z,{animate:!calm}); }
+map.on("click",()=>{ if(view!=="home") go(""); });
+
+/* ---------- 底座 ---------- */
+$("kinds").innerHTML=Object.entries(KINDS).map(([k,n])=>`<button data-k="${k}"><i>${ico(k)}</i>${n}</button>`).join("");
+function sync(){
+  for(const b of $("kinds").children) b.setAttribute("aria-pressed",kinds.has(b.dataset.k));
+  for(const b of $("where").children) b.setAttribute("aria-pressed",where===b.dataset.w); $("wSta").textContent=where==="sta"&&sta?sta.replace("/世貿","")+"站":"捷運站";
+  const no=[["egg","蛋"],["milk","奶"],["five","五辛"]].filter(([k])=>!diet[k]).map(x=>x[1]); $("diet").textContent=no.length?"不吃"+no.join("、"):"蛋奶五辛都可以";
+  const o=origin(), R=where==="near"?1500:1000, n=base().filter(s=>kindOk(s)&&status(s).open&&(!o||meters(o,[s.lat,s.lng])<=R)).length;
+  $("cnt").textContent=n?`${n} 家開著`:!base().length?"沒有符合的店":o?"這裡沒店開，會放寬找":"現在都打烊了";
+  ring.clearLayers(); if(o) L.circle(o,{radius:R,interactive:false,className:"ring",weight:1.5,dashArray:"3 6"}).addTo(ring);
+}
+$("kinds").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; const k=b.dataset.k; kinds.has(k)?kinds.delete(k):kinds.add(k); sync(); draw(); };
+$("where").onclick=e=>{ const w=e.target.closest("button")?.dataset.w; if(!w) return; if(w==="sta") return go("捷運站"); if(w==="near") return locate(true); where=w; store.set("where",w); sync(); draw(); fit(); };
+$("diet").onclick=()=>go("吃法");
+function locate(use){ if(!navigator.geolocation) return say("這支手機沒有開定位，選捷運站也可以"); say("正在找你在哪…");
+  return new Promise(ok=>navigator.geolocation.getCurrentPosition(p=>{ const q=[p.coords.latitude,p.coords.longitude]; $("say").textContent="";
+    if(meters(q,[25.05,121.53])>35000){ say("你現在離雙北有點遠，先用「都可以」"); if(where==="near"){ where="any"; sync(); draw(); } return ok(false); }
+    me=q; meAt=Date.now(); if(use){ where="near"; store.set("where","near"); sync(); draw(); fit(); } else { draw(); map.setView(q,14.5,{animate:!calm}); } ok(true); },
+    ()=>{ say("找不到你的位置，改選捷運站吧"); if(where==="near"){ where="any"; sync(); draw(); } ok(false); },{enableHighAccuracy:true,timeout:9000,maximumAge:120000})); }
+$("cMe").onclick=()=>locate(false); $("cList").onclick=()=>go("名單"); $("home").onclick=()=>{ go(""); fit(); }; $("zi").onclick=()=>map.zoomIn(.75); $("zo").onclick=()=>map.zoomOut(.75);
+
+/* ---------- 折頁：吃法、捷運站、名單、店家 ---------- */
+let view="home";
+const mapsUrl=s=>"https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(s.name+" "+s.addr), pageUrl=s=>"https://www.google.com/maps?cid="+s.cid;
+const PAGES={
+ 吃法(){ const row=(k,t,s,a,b)=>`<button class="tg" data-d="${k}" aria-pressed="${diet[k]}"><span>${t}${s?`<small>${s}</small>`:""}</span><em>${diet[k]?a:b}</em></button>`;
+  return ["我可以吃","設定一次就記住",row("egg","蛋","","可以","不吃")+row("milk","奶","","可以","不吃")+row("five","五辛","蔥、蒜、韭菜、蕗蕎這類","可以","不吃")+row("unsure","還沒問過的店","也一起抽，抽到會提醒你先問店家","要抽","不抽")+row("mix","葷素都有的店","店裡也賣葷食","要抽","不抽")+`<p style="margin-top:14px;font-size:16px;color:var(--soft)" id="dn"></p>`]; },
+ 捷運站(){ return ["在哪個捷運站？","只列一公里半內有店的站",GEO.ln.map(([n,c,l])=>{ const x=l.map(t=>[t,shops.filter(s=>eats(s)&&meters(ST.get(t),[s.lat,s.lng])<1500).length]).filter(t=>t[1]); return x.length?`<div class="ln" style="--c:${c}"><h3>${n}</h3><div>${x.map(([t,k])=>`<button data-s="${t}" aria-pressed="${where==="sta"&&sta===t}">${t}<small>${k} 家</small></button>`).join("")}</div></div>`:""; }).join("")]; },
+ 名單(){ return ["食菜名單",`${shops.length} 家，現在 ${shops.filter(s=>status(s).open).length} 家開著`,`<input id="q" type="search" placeholder="找店名、路名" aria-label="找店名、路名"><label class="chk"><input type="checkbox" id="oo">只看現在有開的</label><div id="ls"></div>`]; }
+};
+function listHtml(){ const q=$("q").value.trim().toLowerCase(), l=shops.filter(s=>(!$("oo").checked||status(s).open)&&(!q||(s.name+s.big+s.sub+s.addr+s.sta).toLowerCase().includes(q)));
+  $("ls").innerHTML=Object.entries(KINDS).map(([k,n])=>{ const a=l.filter(s=>s.k===k).sort((x,y)=>status(y).open-status(x).open||x.hi-y.hi); return a.length?`<div class="gp"><h3>${ico(k)}${n}<small>${a.length} 家</small></h3>${a.map(s=>`<button class="row${status(s).open?"":" no"}" data-go="${s.id}"><b>${esc(s.big)}${shops.some(o=>o!==s&&o.big===s.big)?` <span>${esc(s.sub)}</span>`:""}</b><s></s><span>${esc(s.dist)}</span><small>${status(s).brief}</small></button>`).join("")}</div>`:""; }).join("")||'<p style="padding:20px 0">找不到這家，換個字試試。</p>'; }
+function shopPage(s){ const st=status(s), dn=tw().getUTCDay();
+  return [esc(s.big)+(s.sub?`<small>${esc(s.sub)}</small>`:""),null,`<p class="note">${esc(s.note)}</p><div class="two"><button class="btn" data-share>傳給朋友</button><a class="btn main" target="_blank" rel="noopener" href="${esc(mapsUrl(s))}">帶我去</a></div>
+  <dl class="fx">${s.d?`<dt>招牌</dt><dd>${esc(s.d.join("、"))}</dd>`:""}<dt>素別</dt><dd><span class="vg">${s.veg==="葷素"?"葷素都有":s.veg}</span> <span>${esc(askText(s))}</span></dd><dt>現在</dt><dd>${st.text}</dd>${price(s)?`<dt>價位</dt><dd>${price(s)}</dd>`:""}<dt>捷運</dt><dd>${s.sta}站，約 ${far(s.staD)}</dd><dt>地址</dt><dd>${esc(s.addr)}</dd>${s.tel?`<dt>電話</dt><dd><a href="tel:${s.tel.replace(/\D/g,"")}">${s.tel}</a></dd>`:""}
+  <dt>時間</dt><dd>${s.week.some(Boolean)?`<ul class="wk">${[1,2,3,4,5,6,0].map(i=>`<li${i===dn?' class="td"':""}><span>${DAYS[i]}</span>${ranges(s.week[i]).map(r=>hm(r[0])+"–"+hm(r[1])).join("、")||"公休"}</li>`).join("")}</ul>`:"Google 上沒寫，去之前先打電話"}</dd><dt>更多</dt><dd><a target="_blank" rel="noopener" href="${pageUrl(s)}">看 Google 地圖的照片和評論</a></dd></dl>`]; }
+function dietNote(){ const n=base().length; $("dn").textContent=n?`符合的有 ${n} 家。`:"目前沒有確認過完全符合的店，把「還沒問過的店」打開才抽得到。"; }
+$("body").onclick=e=>{ const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.d){ const k=b.dataset.d; diet[k]=!diet[k]; store.set("diet",diet); $("body").innerHTML=PAGES.吃法()[2]; dietNote(); sync(); draw(); $("body").querySelector(`[data-d=${k}]`).focus(); }
+  if(b.dataset.s){ sta=b.dataset.s; where="sta"; store.set("sta",sta); store.set("where","sta"); sync(); go(""); draw(); fit(); }
+  if(b.dataset.go) go(b.dataset.go);
+  if("share" in b.dataset) share(current); };
+$("sx").onclick=$("dim").onclick=()=>back();
+async function share(s){ const url=location.href.split("#")[0]+"#"+s.id, text=`${s.name}（${status(s).text}）`; if(navigator.share&&!wide.matches) try{ return await navigator.share({title:s.name,text,url}); }catch(e){ if(e.name==="AbortError") return; } try{ await navigator.clipboard.writeText(text+"\n"+url); say("已複製連結，貼給朋友吧"); }catch{ say("複製失敗，請直接複製網址"); } }
+
+/* ---------- 抽 ---------- */
+let round=[], won=null, seen=[], mode="", busy=0, rid=0, luck=new Set(), notes="";
+const NUM=["","一","二","三"], size=(t,h,m)=>Math.min(m,h/[...t].reduce((n,c)=>n+(c>"\u2e80"?1.05:c===" "?.3:.62),0));
+const lampOf=(k,off)=>`<span class="lp${off?" off":""}">${ico(k)}<u></u></span>`;
+/* 卡片下半：一幅山水。帆是招牌菜，船身是價錢，太陽（月亮）寫開到幾點，越快打烊沉得越低 */
+const DEF={飯:["家常","便當"],麵:["熱湯","麵食"],鍋:["暖胃","火鍋"],異:["異國","風味"],合:["合菜","好料"],早:["早午","點心"],甜:["甜湯","點心"]};
+function scene(s){ const n=night(), st=status(s), l=luck.has(s.id), d=s.d||DEF[s.k], low=st.open?Math.max(0,1-st.left/150):0, y=30+low*106, dim=!st.open;
+  const C=n?["#3f7093","#2c587b","#5f97b5",dim?"#8fa3b4":"#ffe39a",dim?"#1c2c40":"#6b1a10"]:["#a3a79c","#7f877f","#8fa8a8",dim?"#9a9488":"#c0392b","#fff3dc"], T=(y,t,z)=>`<text x="214" y="${y}" font-size="${z}" text-anchor="middle" font-weight="700" fill="${C[4]}">${t}</text>`;
+  return `<svg class="scene" viewBox="${n?"-42 0 334 238":"0 0 250 212"}" aria-hidden="true"><path d="M-60 100C10 86 24 46 56 42S92 94 126 88 164 44 194 44 236 82 320 64V260H-60Z" fill="${C[0]}" opacity=".5"/><g class="orb" style="--y:${y.toFixed(0)}px"><circle cx="214" cy="0" r="29" fill="${C[3]}"/>${T(-3,st.orb[0],/\d/.test(st.orb[0])?16:14)}${T(15,st.orb[1],/\d/.test(st.orb[1])?17:14)}</g><path d="M-60 132C16 108 44 114 74 122S140 88 176 96 226 118 320 102V260H-60Z" fill="${C[1]}" opacity="${low>.75?.32:.55}"/><path d="M-60 152Q40 144 130 152T320 152V270H-60Z" fill="${C[2]}"/><g fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"><path d="M2 164q9-5 18 0t18 0M204 166q9-5 18 0t18 0M10 200q9-5 18 0t18 0M196 202q9-5 18 0t18 0"/></g><g transform="translate(106 176) scale(${l?.78:.84})"><g class="sailin"><g class="bob">${BOAT(l?"吉":s.k,d[0],d[1]||KINDS[s.k],price(s),n)}</g></g></g></svg>`; }
+function cardHtml(s){ const cut=s.note.match(/^(.+?[，！？。])(.+)$/), l=luck.has(s.id);
+  return `<article class="card${l?" luck":""}" role="button" tabindex="0" aria-label="${esc(`${s.name}，${price(s)}，${status(s).text}，${stamps(s).join("、")}。點開看店家`)}">${scene(s)}<div class="lamp">${lampOf(s.k)}</div>
+  <div class="names"><h2 class="big" style="--b:${size(s.big,night()?240:300,night()?56:72).toFixed(1)}">${esc(s.big)}</h2>${s.sub?`<p class="sub" style="--c:${size(s.sub,night()?205:226,night()?34:39).toFixed(1)}">${esc(s.sub)}</p>`:""}<p class="tag"><span>${esc(cut?cut[1]:s.note)}</span>${cut?`<span>${esc(cut[2])}</span>`:""}</p></div><div class="marks"><div class="seal">${ico(s.k)}</div><div class="vst">${stamps(s).map(t=>t[0]==="!"?`<b class="hot">${t.slice(1)}</b>`:`<b>${esc(t)}</b>`).join("")}</div></div></article>`; }
+function msg(){ const n=round.length; $("msg").textContent=mode==="trio"?"挑一張吧":luck.has(won?.id)&&mode!=="picked"?"大吉！今天手氣很好":mode==="picked"?"就決定是它了・點卡片看店家":notes||(most>1?`第${NUM[n]}張，${n<most?`還能抽${["","一","兩"][most-n]}張`:"抽完了"}・點卡片看店家`:"符合的只有這一家"); }
+let most=3;
+function foot(){ $("ft").hidden=busy>0; $("ft").classList.toggle("one",mode==="trio"); $("ftGo").hidden=mode==="trio"; if(won) $("ftGo").href=mapsUrl(won);
+  $("again").textContent=mode==="trio"?"都不要，重新來過":mode==="picked"?"回去再挑":round.length<most?(night()?"再點一盞":"再抽一張"):most>1?NUM[most]+"張選一張":"換個條件"; msg(); }
+let anims=[], fast=false; const A=(el,kf,ms,o={})=>{ if(!el) return Promise.resolve(); const a=el.animate(kf,{duration:ms,fill:"both",easing:"cubic-bezier(.3,.7,.3,1)",...o}); anims.push(a); if(fast) a.finish(); return a.finished.catch(()=>{}); };
+const wait=ms=>new Promise(r=>{ if(fast) return r(); const t=setTimeout(r,ms); waits.push(()=>{clearTimeout(t);r()}); }); let waits=[];
+const clean=()=>{ anims.forEach(a=>a.cancel()); anims=[]; waits=[]; };
+async function start(){
+  if(busy) return;
+  if(where==="near"&&(!me||Date.now()-meAt>3e5)) await locate(true);
+  round=[]; luck.clear(); won=null; mode=""; const g=pool(); if(!g){ say("沒有符合的店，到吃法裡放寬一點"); return go("吃法"); }
+  most=Math.min(3,base().filter(s=>g.open?status(s).open:true).filter(s=>g.loose||kindOk(s)).length)||1; begin=true; go("抽"); begin=false; await roll(true);
+}
+async function roll(first){
+  if(busy) return; skipAll=false; let g=pool(round); if(!g) return; if(!g.open&&round.length&&status(byId.get(round[0])).open) skipAll=true;
+  let l=g.p.filter(s=>!seen.includes(s.id)); if(!l.length){ seen=[]; l=g.p; }
+  const old=won, w=rnd(l); won=w; seen.push(w.id); round.push(w.id); if(Math.random()<LUCKY) luck.add(w.id); notes=why(g); mode="one"; const id=busy=++rid; fast=calm; $("trio").hidden=true; $("flip").hidden=false; foot(); $("msg").textContent="";
+  await (night()?rollLamp:rollBox)(w,g.p,first,old); if(busy!==id) return; busy=0; clean(); document.querySelectorAll(".lid,.clasp").forEach(e=>e.style.visibility="hidden"); $("row9").innerHTML=""; if(calm||!$("flip").querySelector(".card")) $("flip").innerHTML=cardHtml(w)+'<div class="back"></div>'; $("flip").querySelectorAll(".lp").forEach(e=>e.style.visibility=""); foot(); buzz(luck.has(w.id)?[30,50,30,50,60]:30); $("flip").querySelector(".card").focus({preventScroll:true}); if(!calm) $("ft").animate([{opacity:0,transform:"translateY(14px)"},{opacity:1,transform:"none"}],{duration:260,easing:"ease-out"});
+}
+/* 船從左邊划進來，帆跟著升起 */
+function sail(f,delay){ const b=f.querySelector(".sailin"); if(!b||fast) return; b.animate([{transform:"translateX(-290px)"},{transform:"translateX(8px)",offset:.86},{transform:"none"}],{duration:1500,delay,fill:"backwards",easing:"cubic-bezier(.22,.7,.3,1)"}); f.querySelectorAll(".sail").forEach((e,i)=>e.animate([{transform:"scaleY(.12)"},{transform:"none"}],{duration:620,delay:delay+520+i*120,fill:"backwards",easing:"cubic-bezier(.2,1.2,.4,1)"})); const o=f.querySelector(".orb"); o?.animate([{opacity:0,translate:"0 34px"},{opacity:1,translate:"0 0"}],{duration:900,delay:delay+200,fill:"backwards",easing:"ease-out"}); }
+/* 白天：掀開錦盒，洗牌，翻出一張 */
+async function rollBox(w,p,first,old){
+  const f=$("flip"), lid=$("lid"), cl=[...document.querySelectorAll(".clasp")], backs=[...$("pack").children], vis=v=>[lid,...cl].forEach(e=>e.style.visibility=v);
+  if(first){ f.innerHTML=""; vis("visible"); cl.forEach((c,i)=>A(c,[{transform:"none"},{transform:"none",offset:.45},{transform:`translateX(${i?130:-130}%) rotate(${i?24:-24}deg)`,opacity:0}],620));
+    await A(lid,[{transform:"none"},{transform:"rotate(-.5deg)"},{transform:"rotate(.5deg)"},{transform:"rotate(-.3deg)"},{transform:"none"}],440);
+    A(lid,[{transform:"none"},{transform:"translateY(-26%) rotateX(24deg)",offset:.4},{transform:"translateY(-118%) rotateX(52deg)"}],720,{easing:"cubic-bezier(.5,0,.6,1)"}); await wait(430); }
+  else { vis("hidden"); await A(f,[{transform:"rotate(-1.1deg)"},{transform:"translate(-120%,8%) rotate(-16deg)",opacity:.6}],300,{easing:"ease-in"}); f.innerHTML=""; }
+  for(let i=0;i<(first?4:2);i++){ const b=backs[i%2]; await A(b,[{transform:"rotate(1deg)",zIndex:2},{transform:`translate(${i%2?-46:46}%,-3%) rotate(${i%2?-9:9}deg)`,zIndex:2},{transform:"rotate(-1deg)",zIndex:0}],190,{easing:"ease-in-out"}); }
+  f.innerHTML=cardHtml(w)+'<div class="back"></div>'; buzz(12);
+  sail(f,560);
+  await A(f,[{transform:"rotateY(180deg) rotate(0deg)"},{transform:"translateY(-7%) scale(1.09) rotateY(275deg)",offset:.5},{transform:"rotateY(360deg) rotate(-1.1deg)"}],820,{easing:"cubic-bezier(.35,.1,.25,1)"});
+}
+/* 晚上：燈一盞一盞亮過去，停在今晚這盞 */
+async function rollLamp(w,p,first,old){
+  const f=$("flip"), box=$("row9"); if(!first) await A(f,[{opacity:1},{opacity:0}],180); f.innerHTML="";
+  const n=9, at=Math.floor(Math.random()*n), ks=Array.from({length:n},(_,i)=>i===at?w.k:rnd(p).k); box.innerHTML=ks.map((k,i)=>`<span class="lp off" style="left:${22+(i%3)*28}%;top:${21+Math.floor(i/3)*21}%">${ico(k)}<u></u></span>`).join("");
+  const l=[...box.children]; l.forEach((e,i)=>A(e,[{transform:"translateY(-40px)",opacity:0},{transform:"none",opacity:1}],240,{delay:i*22})); await wait(330);
+  let prev=null; const steps=first?15:9; for(let i=0;i<=steps;i++){ let k=i===steps?at:Math.floor(Math.random()*n); if(i<steps) while(k===prev||(i===steps-1&&k===at)) k=Math.floor(Math.random()*n); if(prev!==null) l[prev].classList.add("off"); l[k].classList.remove("off"); prev=k; await wait(55+Math.pow(i/steps,3)*230); }
+  buzz(12); await A(l[at],[{transform:"scale(1)"},{transform:"scale(1.25)"},{transform:"scale(1)"}],300); l.forEach((e,i)=>{ if(i!==at) A(e,[{opacity:1},{opacity:0}],240); });
+  const a=l[at].getBoundingClientRect(); f.innerHTML=cardHtml(w)+'<div class="back"></div>'; const t=f.querySelector(".lamp .lp"), b=t.getBoundingClientRect(); t.style.visibility="hidden";
+  const up=A(l[at],[{transform:"none"},{transform:`translate(${b.left-a.left}px,${b.top-a.top}px)`}],520); A(f.querySelector(".names"),[{clipPath:"inset(0 0 100% 0)",opacity:.2},{clipPath:"inset(0 0 0 0)",opacity:1}],760,{delay:260}); sail(f,520); await up; t.style.visibility=""; l[at].style.visibility="hidden"; await wait(520);
+}
+function trio(){ mode="trio"; won=null; $("flip").hidden=true; $("trio").hidden=false; $("trio").innerHTML=round.map(id=>byId.get(id)).map(s=>`<button class="slip" data-id="${s.id}"><i>${ico(s.k)}</i>${luck.has(s.id)?"<em>大吉</em>":""}<span class="big" style="--b:${size(s.big,300,50).toFixed(1)}">${esc(s.big)}</span><small>${s.d?esc(s.d[0])+"<br>":""}${price(s)}<br>${status(s).brief}</small></button>`).join(""); foot();
+  if(!calm) [...$("trio").children].forEach((e,i)=>e.animate([{transform:"translateY(60px) rotate(3deg)",opacity:0},{transform:"none",opacity:1}],{duration:380,delay:i*80,fill:"backwards",easing:"cubic-bezier(.2,.8,.2,1)"})); }
+$("trio").onclick=e=>{ const b=e.target.closest(".slip"); if(!b) return; won=byId.get(b.dataset.id); mode="picked"; $("trio").hidden=true; $("flip").hidden=false; $("flip").innerHTML=cardHtml(won)+'<div class="back"></div>'; foot(); buzz(30); if(!calm) $("flip").animate([{opacity:0,scale:.94},{opacity:1,scale:1}],{duration:260,easing:"ease-out"}); };
+$("again").onclick=()=>{ if(mode==="trio") return start(); if(mode==="picked") return trio(); if(round.length<most) return roll(false); if(most>1) return trio(); go(""); };
+$("draw").addEventListener("click",e=>{ if(busy&&!e.target.closest("#shut")){ fast=true; anims.forEach(a=>{ try{a.finish()}catch{} }); waits.splice(0).forEach(f=>f()); return; } if(won&&mode!=="trio"&&e.target.closest(".card")) go(won.id); });
+$("draw").addEventListener("keydown",e=>{ if(!busy&&won&&e.target.matches(".card")&&(e.key==="Enter"||e.key===" ")){ e.preventDefault(); go(won.id); } });
+/* 帶我去：船往遠處開走，回來時再停回來 */
+$("ftGo").addEventListener("click",()=>{ const b=$("flip").querySelector(".sailin"); if(!won||!b) return; buzz(25); if(!calm) b.animate([{transform:"none"},{transform:"translate(20px,2px) scale(.97)",offset:.15},{transform:"translate(150px,-34px) scale(.3)",opacity:.9,offset:.7},{transform:"translate(172px,-38px) scale(.2)",opacity:0,offset:.8},{transform:"translate(-290px,0)",opacity:0,offset:.81},{transform:"translate(-290px,0)",opacity:1,offset:.82},{transform:"none"}],{duration:4200,easing:"ease-in-out"}); });
+$("shut").onclick=()=>go(""); $("go").onclick=start;
+
+/* ---------- 換頁 ---------- */
+const hash=()=>{ try{ return decodeURIComponent(location.hash.slice(1)); }catch{ return ""; } };
+let routed=null, from="", begin=false;
+function go(h){ try{ if(h) location.hash=encodeURIComponent(h); else if(location.hash) history.pushState(null,"",location.pathname+location.search); }catch{} route(h); }  /* 預覽視窗不給改網址時，照樣能換頁 */
+function back(){ if(from==="抽"&&won) return go("抽"); go(""); }
+function route(h=hash()){ routed=location.hash; const was=view; if(h==="抽"&&!round.length&&!begin) h="";
+  const s=byId.get(h); if(s&&was!=="shop") from=was; else if(!s) from=""; current=s||null; view=s?"shop":h==="抽"?"抽":PAGES[h]?h:"home";
+  $("draw").hidden=view!=="抽"; if(view!=="抽"&&busy){ fast=true; busy=0; clean(); round=[]; won=null; $("row9").innerHTML=""; }
+  const open=!!s||!!PAGES[view]; $("sheet").hidden=$("dim").hidden=!open;
+  if(open){ const [t,sub,html]=s?shopPage(s):PAGES[view](); $("sh").innerHTML=t+(sub?`<small>${sub}</small>`:""); $("body").innerHTML=html; $("body").scrollTop=0; if(was!==view) $("sh").focus({preventScroll:true}); if(view==="名單"){ listHtml(); $("q").oninput=$("oo").onchange=listHtml; } if(view==="吃法") dietNote(); }
+  draw(); if(s) flyTo(s); if(view==="home"&&was!=="home") sync(); }
+addEventListener("hashchange",()=>{ if(location.hash!==routed) route(); }); addEventListener("popstate",()=>{ if(location.hash!==routed) route(); });
+addEventListener("keydown",e=>{ if(e.key==="Escape"&&view!=="home") view==="抽"?go(""):back(); });
+
+/* ---------- 白天錦盒、晚上點燈：照日出日落自動換 ---------- */
+function sun(now){ const r=Math.PI/180,lw=-121.53,lat=25.05*r,n=Math.round(now/864e5+2440587.5-2451545.0009-lw/360),js=2451545.0009+lw/360+n,m=(357.5291+.98560028*(js-2451545))*r,l=m+(1.9148*Math.sin(m)+.02*Math.sin(2*m)+282.9372)*r,noon=js+.0053*Math.sin(m)-.0069*Math.sin(2*l),d=Math.asin(Math.sin(l)*Math.sin(23.44*r)),w=Math.acos((Math.sin(-.833*r)-Math.sin(lat)*Math.sin(d))/(Math.cos(lat)*Math.cos(d)))/r/360,ms=j=>(j-2440587.5)*864e5; return [ms(noon-w),ms(noon+w)]; }
+let mine=""; const real=()=>{ const n=Date.now(),[a,b]=sun(n); return n<a||n>=b?"night":"day"; };
+function setSky(){ const s=mine||real(); if(document.body.dataset.sky!==s||!$("cSky").innerHTML){ document.body.dataset.sky=s; document.querySelector("meta[name=theme-color]").content=s==="night"?"#5a1a13":"#eee0c4"; $("cSky").innerHTML=s==="night"?'<svg viewBox="0 0 28 28"><path d="M22.500 17.200A9.500 9.500 0 1 1 11.800 4.500a7.500 7.500 0 0 0 10.700 12.700z"/></svg>':'<svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="5.500"/><path d="M14 2.500v3M14 22.500v3M2.500 14h3M22.500 14h3M5.900 5.900 8 8M20 20l2.100 2.100M22.100 5.900 20 8M8 20l-2.100 2.100"/></svg>'; $("cSky").setAttribute("aria-label",s==="night"?"換成白天的錦盒":"換成晚上的燈籠"); if(view==="抽"&&!busy&&won&&mode!=="trio") $("flip").innerHTML=cardHtml(won)+'<div class="back"></div>'; } }
+$("cSky").onclick=()=>{ const n=night()?"day":"night", t=()=>{ mine=n===real()?"":n; setSky(); }; !calm&&document.startViewTransition?document.startViewTransition(t):t(); };
+
+setSky(); sync(); fit(false); draw(); route(); if(where==="near"){ where="any"; sync(); locate(true); }
+let sig=""; setInterval(()=>{ if(document.hidden) return; setSky(); const g=shops.map(s=>status(s).brief).join(); if(g!==sig){ sig=g; sync(); if(view==="home") draw(); } },60000);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ setSky(); sync(); } });
+/* 網站有新版就自己換：打開時、離開一分鐘以上再回來時各問一次，正在抽的人不打擾 */
+let leftAt=0; function freshen(){ if(document.hidden||location.protocol!=="https:"||!/github\.io$/.test(location.hostname)) return; fetch(location.pathname,{method:"HEAD",cache:"no-cache"}).then(r=>{ const t=Date.parse(r.headers.get("last-modified")||""); if(!r.ok||!(t-Date.parse(document.lastModified)>2000)||view!=="home"||busy) return; let d; try{ d=sessionStorage.getItem("shicai-ver"); sessionStorage.setItem("shicai-ver",t); }catch{ return; } if(d!==String(t)) location.reload(); }).catch(()=>{}); }
+freshen(); document.addEventListener("visibilitychange",()=>{ if(document.hidden) leftAt=Date.now(); else if(Date.now()-leftAt>6e4) freshen(); });

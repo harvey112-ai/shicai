@@ -71,30 +71,40 @@ body[data-sky=night] #tools{top:calc(max(8px,env(safe-area-inset-top)) + 64px)}
 #tools button{width:46px;height:46px;border-radius:50%;background:var(--paper);box-shadow:inset 0 0 0 1.5px var(--line),0 2px 6px #2a140540;display:grid;place-items:center;font:400 22px/1 var(--brush)}
 #tools svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .zoom{display:none!important}
-/* 底座 */
-#dock{position:fixed;z-index:6;left:0;right:0;bottom:0;padding:13px 14px calc(14px + env(safe-area-inset-bottom));background:__BROCADE__ 0 0/60px;border-top:5px solid #7a4b10;box-shadow:0 -6px 18px #2a140540}
-body[data-sky=night] #dock{background:__WOOD__,linear-gradient(#6d2018,#3a0d0a);border-top:4px solid #d9a441}
-#opt{background:var(--paper);box-shadow:inset 0 0 0 1.5px var(--gold);border-radius:4px;padding:8px 10px 6px;max-width:480px;margin:auto}
-body[data-sky=night] #opt{background:#2c0806cc}
-#kinds{display:flex;justify-content:space-between}
-#kinds button{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 0;font-size:13px;line-height:1.3;color:var(--soft)}
-#kinds i{width:40px;height:40px;border-radius:6px;display:grid;place-items:center;font:700 22px/1 var(--body);box-shadow:inset 0 0 0 1.5px var(--line);color:var(--ink)}
+/* 首頁：整張地圖，下面一只錦盒（晚上是一塊點燈的牌子） */
+#dock{position:fixed;z-index:6;left:0;right:0;bottom:0;padding:0 14px calc(20px + env(safe-area-inset-bottom));pointer-events:none}
+#go{pointer-events:auto;position:relative;display:flex;align-items:center;justify-content:center;margin:0 auto;width:min(316px,84vw);height:78px;background:__BROCADE__ 50% 50%/52px;border:3px solid #7a4b10;border-radius:5px;box-shadow:inset 0 0 0 2px #f5d88a,0 6px 16px #2a140566;transition:transform .12s}
+#go:active{transform:scale(.97)}#go:focus-visible{outline:3px solid #1f1813;outline-offset:3px}
+#go span{background:#fbf4e2;color:#1f1813;font:400 32px/50px var(--brush);letter-spacing:.06em;padding:0 22px;outline:1.5px solid #b98a2c;outline-offset:-5px;box-shadow:0 1px 5px #2a140566}
+#go::before,#go::after{content:"";position:absolute;top:50%;width:30px;height:11px;margin-top:-6px;border-radius:6px;background:linear-gradient(#fffaf0,#e3d3b2);box-shadow:0 1px 3px #2a140599}#go::before{left:9px}#go::after{right:9px}
+#go svg{display:none}
+body[data-sky=night] #go{height:70px;gap:14px;border-radius:35px;background:__WOOD__,linear-gradient(#8f2a1e,#4c120d);border-color:#d9a441;box-shadow:0 0 26px #ffb23f66,0 6px 16px #0008}body[data-sky=night] #go::before,body[data-sky=night] #go::after{display:none}
+body[data-sky=night] #go span{background:none;outline:0;box-shadow:none;color:#ffe9a8;padding:0}body[data-sky=night] #go svg{display:block;width:36px;height:46px}
+.day-t,.night-t{display:inline}body[data-sky=night] .day-t,body[data-sky=day] .night-t{display:none!important}
+/* 錦盒裡面：選類別、多遠、吃法 */
+#set{left:calc(44*var(--u));top:calc(72*var(--u));width:calc(302*var(--u));height:calc(586*var(--u));background:#f8efda;color:var(--ink);box-shadow:0 6px 18px #1a050477;outline:2px solid #b98a2c;outline-offset:calc(-9*var(--u));padding:calc(24*var(--u)) calc(21*var(--u)) 0;z-index:3;display:flex;flex-direction:column}
+body[data-sky=night] #set{background:#132640e0;outline-color:#d9a441}
+#draw:not(.setting) #set,#draw.setting :is(#pack,#flip,#trio,#ft,#row9){display:none!important}
+#set h3{font:400 calc(25*var(--u))/1.2 var(--brush);margin:calc(25*var(--u)) 0 calc(10*var(--u))}#set h3:first-child{margin-top:0}#set h3 small{font:400 calc(14.5*var(--u))/1 var(--body);color:var(--soft);margin-left:calc(8*var(--u))}
+#kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(9*var(--u)) calc(4*var(--u))}
+#kinds button{display:flex;flex-direction:column;align-items:center;gap:calc(3*var(--u));font-size:calc(15*var(--u));line-height:1.3;color:var(--soft)}
+#kinds i{width:calc(56*var(--u));height:calc(56*var(--u));border-radius:calc(9*var(--u));display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--ink)}
 #kinds .fi{--f:#fff;--g:#e2a94a}body[data-sky=night] #kinds .fi{--f:none;--g:none}#kinds [aria-pressed=true] .fi{--f:none;--g:none}
 #kinds [aria-pressed=true] i{background:var(--on);color:var(--onT);box-shadow:none}#kinds [aria-pressed=true]{color:var(--ink);font-weight:700}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:6px}
-.seg button{height:44px;border-radius:22px;box-shadow:inset 0 0 0 1.5px var(--line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 8px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(6*var(--u))}
+.seg:has(#wSta[aria-pressed=true]){grid-template-columns:.8fr 1.5fr .9fr}
+.seg button,#diet{height:max(44px,calc(46*var(--u)));border-radius:calc(24*var(--u));box-shadow:inset 0 0 0 1.5px var(--line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px;font-size:calc(17*var(--u))}
 .seg [aria-pressed=true]{background:var(--on);color:var(--onT);box-shadow:none;font-weight:700}
-#line{display:flex;justify-content:space-between;align-items:center;font-size:16px;min-height:44px;gap:8px}
-#line button{min-height:44px;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:5px;text-align:left}#line b{white-space:nowrap}
-#go{display:block;margin:10px auto 0;width:min(300px,78%);height:58px;background:#b3261e;color:#fdf3dc;font:400 29px/1 var(--brush);letter-spacing:.06em;border-radius:3px;outline:1.5px solid #f0cf8a;outline-offset:-6px;box-shadow:0 3px 8px #2a140577;transition:transform .12s}
-#go:active{transform:scale(.97)}#go:focus-visible{outline:3px solid #fff}
-body[data-sky=night] #go{border-radius:29px;background:#8f2016;color:#ffe9a8;outline:0;box-shadow:inset 0 0 0 2.5px #f3cf7a,0 0 18px #ffb23f55}
-.day-t,.night-t{display:inline}body[data-sky=night] .day-t,body[data-sky=day] .night-t{display:none}
+#diet{display:flex;align-items:center;justify-content:space-between;padding:0 calc(18*var(--u))}#diet::after{content:"更改";color:var(--soft);font-size:calc(15*var(--u))}
+#cnt{margin-top:auto;padding-bottom:calc(26*var(--u));text-align:center;font-size:calc(17*var(--u));font-weight:700}
+#pull{left:calc(26*var(--u));right:calc(26*var(--u));top:calc(694*var(--u));height:max(50px,calc(62*var(--u)));background:#b3261e;color:#fdf3dc;font:400 calc(29*var(--u))/1 var(--brush);letter-spacing:.06em;border-radius:3px;outline:1.5px solid #f0cf8a;outline-offset:-6px;box-shadow:0 3px 8px #2a140577;z-index:6}
+#pull:active{transform:scale(.98)}#pull:focus-visible{outline:3px solid #fff}
+body[data-sky=night] #pull{border-radius:calc(31*var(--u));background:#e9b949;color:#3a0d0a;outline:0}#draw:not(.setting) #pull{display:none}
 /* 折頁 */
-#sheet{position:fixed;z-index:20;left:0;right:0;bottom:0;max-height:min(86dvh,760px);background:var(--paper);display:flex;flex-direction:column;border-top:5px solid var(--gold);box-shadow:0 -10px 40px #1a0a0466;animation:up .3s var(--ease)}
+#sheet{position:fixed;z-index:45;left:0;right:0;bottom:0;max-height:min(86dvh,760px);background:var(--paper);display:flex;flex-direction:column;border-top:5px solid var(--gold);box-shadow:0 -10px 40px #1a0a0466;animation:up .3s var(--ease)}
 body[data-sky=night] #sheet{background:#36100c}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
-#dim{position:fixed;inset:0;z-index:19;background:#1a0a0455;border:0}
+#dim{position:fixed;inset:0;z-index:44;background:#1a0a0455;border:0}
 #sheet header{display:flex;align-items:center;gap:12px;padding:14px 8px 10px 18px;border-bottom:1.5px solid var(--line)}
 #sheet h2{flex:1;min-width:0;font:400 28px/1.2 var(--brush)}#sheet h2 small{display:block;font:400 16px/1.4 var(--body);color:var(--soft)}
 .x{width:46px;height:46px;font-size:26px;line-height:1;flex:none}
@@ -107,11 +117,20 @@ body[data-sky=night] #sheet{background:#36100c}
 .chk{display:flex;align-items:center;gap:9px;min-height:44px}.chk input{width:22px;height:22px;accent-color:#b3261e}
 .gp{margin-top:8px}.gp h3{position:sticky;top:-14px;background:inherit;font:400 22px/1.3 var(--brush);padding:8px 0 4px;border-bottom:2px solid var(--gold);background:var(--paper)}body[data-sky=night] .gp h3{background:#36100c}.gp h3 .fi{display:inline-block;width:30px;height:30px;vertical-align:-6px;margin-right:8px}.gp h3 small{font:400 15px var(--body);color:var(--soft);margin-left:8px}
 .row{display:flex;align-items:baseline;gap:8px;width:100%;min-height:48px;padding-top:9px;text-align:left}.row b{font-size:18px}.row s{flex:1;border-bottom:1.5px dotted var(--line);text-decoration:none;min-width:12px}.row span{font-size:16px;white-space:nowrap}.row small{font-size:15px;white-space:nowrap;min-width:5.4em;text-align:right}.row.no{opacity:.62}
-.note{font-size:20px;line-height:1.5;margin:2px 0 12px;text-wrap:balance}.fx{display:grid;grid-template-columns:3.2em 1fr;gap:6px 8px;margin:14px 0 0}.fx dt{color:var(--soft)}.fx dd{margin:0}.fx a{color:inherit}
-.fx .td{font-weight:700}.wk li{display:flex;gap:12px}.wk span{width:2.6em;flex:none}
-.vg{display:inline-block;padding:1px 10px;border-radius:3px;background:var(--red);color:#fdf3dc;font-size:16px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.btn{display:grid!important;place-items:center;height:54px;font:400 22px/1 var(--brush)!important;border-radius:3px;box-shadow:inset 0 0 0 1.5px var(--line)}.btn.main{background:var(--on);color:var(--onT)!important;box-shadow:none}
-#say{position:fixed;z-index:60;left:50%;bottom:calc(270px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1f1813ee;color:#fdf3dc;padding:9px 18px;border-radius:4px;font-size:17px;max-width:88vw;text-align:center;text-wrap:balance}#say:empty{display:none}
+/* 店家頁：一張浮起來的小卡 */
+#ban{display:none}#sh:focus{outline:none}#dim.clear{background:none}
+#sheet.shop{--bg:#fdf8ec;--sf:#7b5f40;--li:#e6d6b4;--ok:#2b7338;--hot:#b3261e;--me:#f6dfa4;--ti:#f5e9cd;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:440px;margin:0 auto;max-height:calc(100dvh - 90px);background:var(--bg);border:0;border-radius:16px;overflow:hidden;box-shadow:0 0 0 2px var(--gold),0 12px 34px #2a140566;font-family:"PingFang TC","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif}
+body[data-sky=night] #sheet.shop{--bg:#16294a;--sf:#a9bfd3;--li:#33507a;--ok:#8fe0a0;--hot:#ffb08a;--me:#2f4a76;--ti:#223a62;background:var(--bg);color:#f7ecd2}
+#sheet.shop header{position:relative;display:block;padding:0;border:0;flex:none}.shop #ban{display:block;position:relative;aspect-ratio:366/180;min-height:180px;width:100%;overflow:hidden}.shop #ban>svg{position:absolute;inset:0;width:100%;height:100%;font-family:var(--body)}
+#sheet.shop h2{position:absolute;left:18px;top:15px;line-height:44px;white-space:nowrap}#sheet.shop h2 small{font:700 16px/1.3 inherit;font-family:inherit;color:inherit;margin-top:1px}#sheet.shop h2 small{font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;font-weight:600;font-size:16px;line-height:1.3}
+.shop .x{position:absolute;right:11px;top:13px;width:46px;height:46px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 1.8px var(--gold);font-size:19px}
+.shop #body{padding:14px 16px 0;font-size:16px;font-weight:500}.li{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.memo{background:var(--me);border-radius:10px;padding:10px 14px;font-size:17px;font-weight:700;line-height:1.45;text-wrap:balance}
+.tri{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 6px}.tri div{background:var(--ti);border-radius:10px;padding:9px 2px 9px;text-align:center;min-width:0}.tri .li{display:block;margin:0 auto 2px;color:var(--sf)}.tri b{display:block;font-size:17px;line-height:1.35;white-space:nowrap}.tri small{display:block;font-size:14px;line-height:1.35;color:var(--sf);white-space:nowrap}.tri .ok b,.tri .ok .li{color:var(--ok)}.tri .hot b,.tri .hot .li{color:var(--hot)}
+.ln2{border-bottom:1px solid var(--li);color:inherit;text-decoration:none}div.ln2,a.ln2,.ln2 summary{display:flex;align-items:center;gap:11px;min-height:48px;padding:6px 0;cursor:default}a.ln2,.ln2 summary{cursor:pointer}.ln2 summary{list-style:none}.ln2 summary::-webkit-details-marker{display:none}.ln2 .li{color:var(--gold)}.ln2 p{flex:1;min-width:0;line-height:1.45}.ln2 span{white-space:nowrap}.ln2 span:not(:last-child)::after{content:"、"}.ln2 i{font-style:normal;font-size:15px;color:var(--sf);flex:none}.ln2 i::after{content:"";display:inline-block;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg);margin:0 4px 0 7px}.ln2 i.r::after{transform:translateY(-1px) rotate(-45deg)}.ln2[open] i::after{transform:rotate(225deg)}
+.ln2 li{display:flex;gap:12px;padding:3px 0 3px 32px;color:var(--sf);font-size:15px}.ln2 ul{padding-bottom:8px}.ln2 .td{color:inherit;font-weight:700}
+.acts{display:flex;gap:9px;position:sticky;bottom:0;background:var(--bg);padding:12px 0 16px}.acts>*{flex:1;height:52px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:6px;font:700 17px/1 inherit;font-size:17px;font-weight:700;box-shadow:inset 0 0 0 1.6px var(--li);color:inherit;text-decoration:none}.acts .m{flex:1.6;background:#b3261e;color:#fff6e4;box-shadow:none;font:400 25px/1 var(--brush)}body[data-sky=night] .acts .m{background:#e9b949;color:#3a0d0a}
+#say{position:fixed;z-index:60;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1f1813ee;color:#fdf3dc;padding:9px 18px;border-radius:4px;font-size:17px;max-width:88vw;text-align:center;text-wrap:balance}#say:empty{display:none}
 /* 抽 */
 #draw{position:fixed;inset:0;z-index:40;display:grid;place-items:center;overflow:hidden;background:__BROCADE__ 0 0/60px;perspective:1100px;animation:fade .18s}
 @keyframes fade{from{opacity:0}}
@@ -180,13 +199,12 @@ body[data-sky=night] .ft>*{border-radius:calc(28*var(--u))}body[data-sky=night] 
 body[data-sky=night] .ft>[hidden]{display:none!important}
 #trio{inset:calc(70*var(--u)) calc(38*var(--u)) calc(140*var(--u))}body[data-sky=night] .slip{background:#10203499;color:#fff3d2;outline-color:#d9a441}body[data-sky=night] .slip i{background:linear-gradient(#ffe39a,#f7bd4b);color:#6b1a10;box-shadow:0 0 14px #ffb23f88}
 @media(min-width:860px){
- #dock{left:26px;right:auto;bottom:26px;width:404px;border-radius:6px;border:5px solid #7a4b10;padding-bottom:16px}body[data-sky=night] #dock{border:4px solid #d9a441}
- #sheet{left:26px;right:auto;width:440px;bottom:26px;max-height:calc(100dvh - 120px);border:4px solid var(--gold);border-radius:6px}#dim{background:none;pointer-events:none}
- .zoom{display:grid!important}#home{right:26px;top:26px}#tools{left:26px;top:26px}#say{bottom:60px}
+ #dock{padding-bottom:26px}
+ #sheet{left:26px;right:auto;width:440px;bottom:26px;max-height:calc(100dvh - 120px);border:4px solid var(--gold);border-radius:6px}#sheet.shop{left:26px;right:auto;margin:0;bottom:26px;width:400px;max-height:calc(100dvh - 52px)}#dim{background:none;pointer-events:none}
+ .zoom{display:grid!important}#home{right:26px;top:26px}#tools{left:26px;top:26px}#say{bottom:124px}
 }
-@media(min-width:860px) and (max-height:700px){#tools{flex-direction:row}}
 @media(max-height:720px){#home span{display:none}}
-@media(max-height:640px){#kinds i{width:30px;height:30px;font-size:19px}#go{height:50px}}
+@media(max-height:640px){#go{height:62px}#go span{font-size:27px;line-height:42px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -194,10 +212,9 @@ body[data-sky=night] .ft>[hidden]{display:none!important}
 <div id="map" role="application" aria-label="雙北蔬食地圖"></div><div id="grain"></div>
 <button id="home" aria-label="食菜，雙北蔬食地圖，看全部"><svg viewBox="-62 -14 124 26" aria-hidden="true"><path d="__SCROLL__" fill="none" stroke="#d9a441" stroke-width="2.4" stroke-linecap="round"/></svg><strong>食菜</strong><span>雙北蔬食地圖</span><svg viewBox="-62 -14 124 26" aria-hidden="true"><path d="__SCROLL__" fill="none" stroke="#d9a441" stroke-width="2.4" stroke-linecap="round"/></svg></button>
 <nav id="tools"><button id="cSky"></button><button id="cList" aria-label="看全部的店">冊</button><button id="cMe" aria-label="我在哪裡"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="6.500"/><path d="M14 2.500v5M14 20.500v5M2.500 14h5M20.500 14h5"/></svg></button><button id="zi" class="zoom" aria-label="放大">＋</button><button id="zo" class="zoom" aria-label="縮小">－</button></nav>
-<section id="dock" aria-label="今天想吃什麼"><div id="opt"><div id="kinds"></div><div class="seg" id="where"><button data-w="near">附近</button><button data-w="sta" id="wSta">捷運站</button><button data-w="any">都可以</button></div><div id="line"><button id="diet"></button><b id="cnt"></b></div></div>
-<button id="go"><span class="day-t">打開錦盒</span><span class="night-t">點一盞燈</span></button></section>
-<button id="dim" aria-label="關閉" tabindex="-1" hidden></button><section id="sheet" role="dialog" aria-modal="true" hidden><header><h2 id="sh" tabindex="-1"></h2><button class="x" id="sx" aria-label="關閉">✕</button></header><div id="body"></div></section>
-<section id="draw" role="dialog" aria-modal="true" aria-label="抽到的店" hidden><div class="stage"><div class="well"><svg viewBox="0 0 334 500" preserveAspectRatio="none" class="mt" aria-hidden="true">__WELLMT__</svg><div class="halo"></div></div><p id="msg" role="status"></p><button id="shut" aria-label="回地圖">✕</button><div id="pack"><div class="back"></div><div class="back"></div></div><div class="flip" id="flip"></div><div id="row9"></div><div id="trio" hidden></div><div class="ft" id="ft"><a id="ftGo" target="_blank" rel="noopener">帶我去</a><button id="again"></button></div><div class="lid" id="lid"><div>今日食菜</div></div><div class="clasp l"></div><div class="clasp r"></div></div></section>
+<section id="dock"><button id="go"><svg viewBox="0 0 36 46" aria-hidden="true"><path d="M18 0v6" stroke="#d9a441" stroke-width="2"/><rect x="10" y="5" width="16" height="4" rx="1" fill="#d9a441"/><rect x="4" y="9" width="28" height="24" rx="11" fill="#ffd97a"/><rect x="10" y="33" width="16" height="4" rx="1" fill="#d9a441"/><path d="M18 37v8" stroke="#ff8a5c" stroke-width="3"/></svg><span class="day-t">打開錦盒</span><span class="night-t">點一盞燈</span></button></section>
+<button id="dim" aria-label="關閉" tabindex="-1" hidden></button><section id="sheet" role="dialog" aria-modal="true" hidden><header><div id="ban"></div><h2 id="sh" tabindex="-1"></h2><button class="x" id="sx" aria-label="關閉">✕</button></header><div id="body"></div></section>
+<section id="draw" role="dialog" aria-modal="true" aria-label="抽到的店" hidden><div class="stage"><div class="well"><svg viewBox="0 0 334 500" preserveAspectRatio="none" class="mt" aria-hidden="true">__WELLMT__</svg><div class="halo"></div></div><p id="msg" role="status"></p><button id="shut" aria-label="回地圖">✕</button><div id="pack"><div class="back"></div><div class="back"></div></div><div class="flip" id="flip"></div><div id="row9"></div><div id="trio" hidden></div><div class="ft" id="ft"><a id="ftGo" target="_blank" rel="noopener">帶我去</a><button id="again"></button></div><div id="set"><h3>想吃什麼<small>可以選好幾個</small></h3><div id="kinds" role="group" aria-label="想吃哪一類"></div><h3>離我多遠</h3><div class="seg" id="where"><button data-w="near">附近</button><button data-w="sta" id="wSta">捷運站</button><button data-w="any">都可以</button></div><h3>我的吃法</h3><button id="diet"></button><p id="cnt" role="status"></p></div><button id="pull"><span class="day-t">抽一張</span><span class="night-t">點燈</span></button><div class="lid" id="lid"><div>今日食菜</div></div><div class="clasp l"></div><div class="clasp r"></div></div></section>
 <div id="say" role="status"></div>
 <script>__LJS__</script>
 <script>

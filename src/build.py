@@ -59,7 +59,7 @@ m=Merger().merge(tmp) if len(tmp)>1 else TTFont(tmp[0]); U=m['head'].unitsPerEm;
 V='vendor/'
 app=app.replace('__CARDMT__',mt(250,90,[(5,5,.25,.9,.4)],1))
 page=page.replace('body[data-sky=night] .back{display:none}','#pack>*{position:absolute}body[data-sky=night] .back{display:none!important}')
-app=open('boats.js',encoding='utf8').read().split('if(typeof module')[0]+open('icons.js',encoding='utf8').read().split('if(typeof module')[0]+app
+app=open('boats.js',encoding='utf8').read().split('if(typeof module')[0]+open('icons.js',encoding='utf8').read().split('if(typeof module')[0]+open('roads.js',encoding='utf8').read()+app
 sub={'LCSS':open(V+'leaflet.css').read(),'LJS':open(V+'leaflet.js').read().replace('</script','<\\/script'),'BRUSH':brush,'GRAIN':uri(grain),'WOOD':uri(wood),'BROCADE':uri(brocade('#c9962f','#8a5a14','#a3321f')),'BACK':uri(backp),'SCROLL':SC,'WELLMT':mt(334,500,[(6,3,.45,.95,.7),(7,9,.2,.62,.5)],1),'SHOPS':json.dumps(SH,ensure_ascii=False,separators=(',',':')),'GEO':json.dumps(geo,ensure_ascii=False,separators=(',',':')),'MTS':json.dumps(MTS,ensure_ascii=False,separators=(',',':')),'APP':app}
 for k,v in sub.items(): page=page.replace(f'__{k}__',v)
 left=re.findall(r'__[A-Z]+__',page); assert not left,left

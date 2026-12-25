@@ -36,9 +36,10 @@ python3 build.py
 - `src/page.html` 版面和樣式，`src/app.js` 抽籤和地圖
 - `src/boats.js` 七種船和大吉寶船，`src/icons.js` 食物小圖標
 - `src/geo.py` 河、捷運、主要道路的座標
+- `src/roads.js` 放大後的街道和路名，開地圖時向 OpenFreeMap 讀取；讀不到就用內建的主要道路
 
 ## 資料來源
 
-- 地圖：© OpenStreetMap 貢獻者（ODbL）
+- 地圖：© OpenStreetMap 貢獻者（ODbL），街道圖磚由 OpenFreeMap 提供，© OpenMapTiles
 - 店家時間、價位、招牌菜：整理自 Google 地圖，去之前請再確認。素別請以店家說明為準。
 - 字型：Yuji Boku、LXGW WenKai TC（SIL OFL 1.1）。地圖程式：Leaflet（BSD-2）

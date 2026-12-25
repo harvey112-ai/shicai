@@ -186,10 +186,10 @@ async function start(){
   most=Math.min(3,base().filter(s=>g.open?status(s).open:true).filter(s=>g.loose||kindOk(s)).length)||1; begin=true; go("抽"); begin=false; await roll(true);
 }
 async function roll(first){
-  if(busy) return; skipAll=false; let g=pool(round); if(!g) return; if(!g.open&&round.length&&status(byId.get(round[0])).open) skipAll=true;
+  if(busy) return; skipAll=false; unlucky(); let g=pool(round); if(!g) return; if(!g.open&&round.length&&status(byId.get(round[0])).open) skipAll=true;
   let l=g.p.filter(s=>!seen.includes(s.id)); if(!l.length){ seen=[]; l=g.p; }
   const old=won, w=rnd(l); won=w; seen.push(w.id); round.push(w.id); if(Math.random()<LUCKY) luck.add(w.id); notes=why(g); mode="one"; const id=busy=++rid; fast=calm; $("trio").hidden=true; $("flip").hidden=false; foot(); $("msg").textContent="";
-  await (night()?rollLamp:rollBox)(w,g.p,first,old); if(busy!==id) return; busy=0; clean(); document.querySelectorAll(".lid,.clasp").forEach(e=>e.style.visibility="hidden"); $("row9").innerHTML=""; if(calm||!$("flip").querySelector(".card")) $("flip").innerHTML=cardHtml(w)+'<div class="back"></div>'; $("flip").querySelectorAll(".lp").forEach(e=>e.style.visibility=""); foot(); buzz(luck.has(w.id)?[30,50,30,50,60]:30); $("flip").querySelector(".card").focus({preventScroll:true}); if(!calm) $("ft").animate([{opacity:0,transform:"translateY(14px)"},{opacity:1,transform:"none"}],{duration:260,easing:"ease-out"});
+  await (night()?rollLamp:rollBox)(w,g.p,first,old); if(busy!==id) return; busy=0; clean(); document.querySelectorAll(".lid,.clasp").forEach(e=>e.style.visibility="hidden"); $("row9").innerHTML=""; if(calm||!$("flip").querySelector(".card")) $("flip").innerHTML=cardHtml(w)+'<div class="back"></div>'; $("flip").querySelectorAll(".lp").forEach(e=>e.style.visibility=""); foot(); if(luck.has(w.id)) celebrate(); buzz(luck.has(w.id)?[30,50,30,50,60]:30); $("flip").querySelector(".card").focus({preventScroll:true}); if(!calm) $("ft").animate([{opacity:0,transform:"translateY(14px)"},{opacity:1,transform:"none"}],{duration:260,easing:"ease-out"});
 }
 /* 船從左邊划進來，帆跟著升起 */
 function sail(f,delay){ const b=f.querySelector(".sailin"); if(!b||fast) return; b.animate([{transform:"translateX(-290px)"},{transform:"translateX(8px)",offset:.86},{transform:"none"}],{duration:1500,delay,fill:"backwards",easing:"cubic-bezier(.22,.7,.3,1)"}); f.querySelectorAll(".sail").forEach((e,i)=>e.animate([{transform:"scaleY(.12)"},{transform:"none"}],{duration:620,delay:delay+520+i*120,fill:"backwards",easing:"cubic-bezier(.2,1.2,.4,1)"})); const o=f.querySelector(".orb"); o?.animate([{opacity:0,translate:"0 34px"},{opacity:1,translate:"0 0"}],{duration:900,delay:delay+200,fill:"backwards",easing:"ease-out"}); }
@@ -201,31 +201,48 @@ async function openBox(){
     await A(lid,[{transform:"none"},{transform:"rotate(-.5deg)"},{transform:"rotate(.5deg)"},{transform:"none"}],260); await A(lid,[{transform:"none"},{transform:"translateY(-26%) rotateX(24deg)",offset:.4},{transform:"translateY(-118%) rotateX(52deg)"}],640,{easing:"cubic-bezier(.5,0,.6,1)"}); }
   if(busy!==id) return; busy=0; [lid,...cl].forEach(e=>e.style.visibility="hidden"); clean();
 }
-/* 白天：洗牌，翻出一張 */
+/* 白天：書籤像扇子展開，自己抽一支；兩秒沒動作就自動抽。第二張以後直接再抽出一支 */
+let picker=null; const U=()=>document.querySelector(".stage").offsetWidth/390;
 async function rollBox(w,p,first,old){
-  const f=$("flip"), lid=$("lid"), cl=[...document.querySelectorAll(".clasp")], backs=[...$("pack").children], vis=v=>[lid,...cl].forEach(e=>e.style.visibility=v);
-  vis("hidden"); if(first) f.innerHTML="";
-  else { await A(f,[{transform:"rotate(-1.1deg)"},{transform:"translate(-120%,8%) rotate(-16deg)",opacity:.6}],300,{easing:"ease-in"}); f.innerHTML=""; }
-  for(let i=0;i<(first?4:2);i++){ const b=backs[i%2]; await A(b,[{transform:"rotate(1deg)",zIndex:2},{transform:`translate(${i%2?-46:46}%,-3%) rotate(${i%2?-9:9}deg)`,zIndex:2},{transform:"rotate(-1deg)",zIndex:0}],190,{easing:"ease-in-out"}); }
-  f.innerHTML=cardHtml(w)+'<div class="back"></div>'; buzz(12);
-  sail(f,560);
-  await A(f,[{transform:"rotateY(180deg) rotate(0deg)"},{transform:"translateY(-7%) scale(1.09) rotateY(275deg)",offset:.5},{transform:"rotateY(360deg) rotate(-1.1deg)"}],820,{easing:"cubic-bezier(.35,.1,.25,1)"});
+  const f=$("flip"), box=$("row9"), u=U(), lucky=luck.has(w.id); [$("lid"),...document.querySelectorAll(".clasp")].forEach(e=>e.style.visibility="hidden");
+  const pack=$("pack"); if(first){ f.innerHTML=""; A(pack,[{opacity:0},{opacity:0}],1); } else { await A(f,[{transform:"rotate(-1.1deg)"},{transform:"translate(-165%,10%) rotate(-18deg)"}],230,{easing:"ease-in"}); f.innerHTML=""; }
+  const n=first?5:1, R=520, at=i=>{ const d=(i-(n-1)/2)*5, t=d*Math.PI/180; return `translate(${(R*Math.sin(t)*u).toFixed(1)}px,${(R*(1-Math.cos(t))*u).toFixed(1)}px) rotate(${d}deg)`; };
+  box.innerHTML=Array.from({length:n},(_,i)=>`<button class="stk" data-i="${i}" aria-label="抽第 ${i+1} 支" style="transform:${at(i)}"></button>`).join(""); const l=[...box.children]; let k=0;
+  if(first){
+    l.forEach((e,i)=>A(e,[{transform:`translate(0,${470*u}px)`,opacity:0},{transform:`translate(0,${40*u}px)`,opacity:1,offset:.45},{transform:at(i)}],560,{delay:i*25})); await wait(520);
+    if(!fast){ $("msg").textContent="挑一支吧"; $("msg").classList.add("ask"); k=await new Promise(res=>{ const t=setTimeout(()=>picker?.(-1),2000); picker=i=>{ clearTimeout(t); picker=null; res(i<0?Math.floor(Math.random()*n):i); }; l.forEach((e,i)=>A(e,[{transform:at(i)},{transform:at(i)+` translateY(${-9*u}px)`,offset:.5},{transform:at(i)}],420,{delay:420+i*90,easing:"ease-in-out"})); }); $("msg").textContent=""; $("msg").classList.remove("ask"); }
+  }
+  const s=l[k]; buzz(12); s.style.zIndex=3; if(lucky) s.classList.add("gold"); l.forEach((e,i)=>{ if(i!==k) A(e,[{transform:at(i),opacity:1},{transform:at(i)+` translateY(${420*u}px)`,opacity:0}],330,{delay:60,easing:"ease-in"}); });
+  await A(s,[{transform:first?at(k):`translate(0,${470*u}px)`},{transform:at(k)+` translateY(${-64*u}px)`}],first?230:260,{easing:"cubic-bezier(.2,.9,.3,1.15)"}); if(lucky) await wait(260);
+  await A(s,[{transform:at(k)+` translateY(${-64*u}px)`},{transform:`translate(0,${-20*u}px) rotate(-1.1deg) scale(${278/104},${576/380})`}],first?300:210,{easing:"cubic-bezier(.4,0,.2,1)"});
+  f.innerHTML=cardHtml(w)+'<div class="back"></div>'; s.style.visibility="hidden"; if(first) A(pack,[{opacity:0},{opacity:1}],420,{delay:200}); hush(f); sail(f,first?420:260);
+  await A(f,[{transform:"rotateY(180deg) rotate(1.1deg)"},{transform:"translateY(-6%) scale(1.07) rotateY(275deg)",offset:.5},{transform:"rotateY(360deg) rotate(-1.1deg)"}],first?760:520,{easing:"cubic-bezier(.35,.1,.25,1)"});
 }
-/* 晚上：燈一盞一盞亮過去，停在今晚這盞 */
+/* 晚上：天先暗下來，燈輪流閃；停住的那盞亮起，暖光散開，天空才變成晚霞 */
 async function rollLamp(w,p,first,old){
-  const f=$("flip"), box=$("row9"); if(!first) await A(f,[{opacity:1},{opacity:0}],180); f.innerHTML="";
+  const f=$("flip"), box=$("row9"), veil=$("veil"); A(veil,[{opacity:0},{opacity:1}],first?300:170); if(!first) await A(f,[{opacity:1},{opacity:0}],140); f.innerHTML="";
   const n=9, at=Math.floor(Math.random()*n), ks=Array.from({length:n},(_,i)=>i===at?w.k:rnd(p).k); box.innerHTML=ks.map((k,i)=>`<span class="lp off" style="left:${22+(i%3)*28}%;top:${21+Math.floor(i/3)*21}%">${ico(k)}<u></u></span>`).join("");
-  const l=[...box.children]; l.forEach((e,i)=>A(e,[{transform:"translateY(-40px)",opacity:0},{transform:"none",opacity:1}],240,{delay:i*22})); await wait(330);
-  let prev=null; const steps=first?15:9; for(let i=0;i<=steps;i++){ let k=i===steps?at:Math.floor(Math.random()*n); if(i<steps) while(k===prev||(i===steps-1&&k===at)) k=Math.floor(Math.random()*n); if(prev!==null) l[prev].classList.add("off"); l[k].classList.remove("off"); prev=k; await wait(55+Math.pow(i/steps,3)*230); }
-  buzz(12); await A(l[at],[{transform:"scale(1)"},{transform:"scale(1.25)"},{transform:"scale(1)"}],300); l.forEach((e,i)=>{ if(i!==at) A(e,[{opacity:1},{opacity:0}],240); });
-  const a=l[at].getBoundingClientRect(); f.innerHTML=cardHtml(w)+'<div class="back"></div>'; const t=f.querySelector(".lamp .lp"), b=t.getBoundingClientRect(); t.style.visibility="hidden";
-  const up=A(l[at],[{transform:"none"},{transform:`translate(${b.left-a.left}px,${b.top-a.top}px)`}],520); A(f.querySelector(".names"),[{clipPath:"inset(0 0 100% 0)",opacity:.2},{clipPath:"inset(0 0 0 0)",opacity:1}],760,{delay:260}); sail(f,520); await up; t.style.visibility=""; l[at].style.visibility="hidden"; await wait(520);
+  const l=[...box.children]; l.forEach((e,i)=>A(e,[{transform:"translateY(-40px)",opacity:0},{transform:"none",opacity:1}],first?240:130,{delay:i*(first?26:7)})); await wait(first?400:170);
+  let prev=null; const steps=first?12:5; for(let i=0;i<=steps;i++){ let k=i===steps?at:Math.floor(Math.random()*n); if(i<steps) while(k===prev||(i===steps-1&&k===at)) k=Math.floor(Math.random()*n); if(prev!==null) l[prev].classList.add("off"); l[k].classList.remove("off"); prev=k; await wait(first?60+Math.pow(i/steps,3)*240:42+Math.pow(i/steps,3)*70); }
+  buzz(12); const g=document.createElement("b"); g.className="glow"; g.style.left=l[at].style.left; g.style.top=l[at].style.top; box.prepend(g); A(g,[{transform:"scale(.12)",opacity:0},{transform:"scale(.6)",opacity:1,offset:.25},{transform:"scale(2.6)",opacity:0}],first?1150:700); A(veil,[{opacity:1},{opacity:0}],first?1000:560,{delay:first?120:40});
+  await A(l[at],[{transform:"scale(1)"},{transform:"scale(1.28)"},{transform:"scale(1)"}],first?320:170); l.forEach((e,i)=>{ if(i!==at) A(e,[{opacity:1},{opacity:0}],first?260:160); });
+  const a=l[at].getBoundingClientRect(); f.innerHTML=cardHtml(w)+'<div class="back"></div>'; A(f,[{opacity:1},{opacity:1}],1); hush(f); const t=f.querySelector(".lamp .lp"), b=t.getBoundingClientRect(), T=first?520:330; t.style.visibility="hidden";
+  const up=A(l[at],[{transform:"none"},{transform:`translate(${b.left-a.left}px,${b.top-a.top}px)`}],T); A(f.querySelector(".names"),[{clipPath:"inset(0 0 100% 0)",opacity:.2},{clipPath:"inset(0 0 0 0)",opacity:1}],first?760:420,{delay:first?260:60}); sail(f,first?520:200); await up; t.style.visibility=""; l[at].style.visibility="hidden"; await wait(first?520:160);
 }
+/* 大吉：白天灑金紙，晚上放天燈，魚跳出水面 */
+const hush=f=>{ const c=f.querySelector(".carp"); if(c&&!fast) c.style.opacity=0; };  /* 魚先躲著，等船停好再跳 */
+function unlucky(){ document.querySelectorAll(".fx").forEach(e=>e.remove()); }
+function celebrate(){ unlucky(); const cp=$("flip").querySelector(".carp"); if(cp) cp.style.opacity=""; if(calm) return; const u=U(), n=night(), box=document.createElement("div"), R=(a,b)=>a+Math.random()*(b-a); box.className="fx"; box.setAttribute("aria-hidden","true");
+  if(n){ document.querySelector(".well").append(box); for(let i=0;i<9;i++){ const e=document.createElement("i"), s=R(.45,1.05), x=(i*37+R(0,18))%88+4; e.className="sky"; e.style.left=x+"%"; box.append(e); const d=R(4200,6400); e.animate([{transform:`translate(0,0) scale(${s})`,opacity:0},{opacity:1,offset:.12},{transform:`translate(${R(-14,14)*u}px,${-330*u}px) scale(${s*.86})`,offset:.5},{opacity:.95,offset:.8},{transform:`translate(${R(-34,34)*u}px,${-720*u}px) scale(${s*.6})`,opacity:0}],{duration:d,delay:i*210,fill:"both",easing:"linear"}); } }
+  else { document.querySelector(".stage").append(box); const C=["#e9b949","#f7dc8a","#b3261e","#fff3c4","#d99e2b"]; for(let i=0;i<46;i++){ const e=document.createElement("i"), t=R(-Math.PI*.95,-Math.PI*.05), v=R(150,330)*u, x=Math.cos(t)*v, y=Math.sin(t)*v; e.className="bit"; e.style.background=C[i%5]; e.style.width=R(7,13)*u+"px"; e.style.height=R(7,17)*u+"px"; box.append(e); e.animate([{transform:"translate(0,0) rotate(0)",opacity:1,easing:"cubic-bezier(.1,.7,.4,1)"},{transform:`translate(${x}px,${y}px) rotateX(${R(200,600)}deg) rotate(${R(-200,200)}deg)`,opacity:1,offset:.32,easing:"cubic-bezier(.5,.1,.8,.6)"},{transform:`translate(${x*1.25+R(-30,30)*u}px,${y+R(420,640)*u}px) rotateX(${R(900,1600)}deg) rotate(${R(-500,500)}deg)`,opacity:0}],{duration:R(1900,3000),fill:"both"}); }
+    const c=$("flip").querySelector(".card"); if(c){ const h=document.createElement("i"); h.className="fx shine"; c.append(h); h.animate([{transform:"translateX(-160%) skewX(-18deg)"},{transform:"translateX(320%) skewX(-18deg)"}],{duration:1100,delay:120,fill:"both",easing:"ease-in-out"}); } }
+  const c=$("flip").querySelector(".carp"); c?.animate([{transform:"translate(-46px,84px) rotate(-70deg)",opacity:0},{transform:"translate(-40px,30px) rotate(-60deg)",opacity:1,offset:.14},{transform:"translate(-16px,-46px) rotate(-22deg)",offset:.5,easing:"ease-in"},{transform:"none"}],{duration:900,delay:900,fill:"backwards",easing:"ease-out"});
+  setTimeout(()=>box.remove(),9000); }
 function trio(){ mode="trio"; won=null; $("flip").hidden=true; $("trio").hidden=false; $("trio").innerHTML=round.map(id=>byId.get(id)).map(s=>`<button class="slip" data-id="${s.id}"><i>${ico(s.k)}</i>${luck.has(s.id)?"<em>大吉</em>":""}<span class="big" style="--b:${size(s.big,300,50).toFixed(1)}">${esc(s.big)}</span><small>${s.d?esc(s.d[0])+"<br>":""}${price(s)}<br>${status(s).brief}</small></button>`).join(""); foot();
   if(!calm) [...$("trio").children].forEach((e,i)=>e.animate([{transform:"translateY(60px) rotate(3deg)",opacity:0},{transform:"none",opacity:1}],{duration:380,delay:i*80,fill:"backwards",easing:"cubic-bezier(.2,.8,.2,1)"})); }
 $("trio").onclick=e=>{ const b=e.target.closest(".slip"); if(!b) return; won=byId.get(b.dataset.id); mode="picked"; $("trio").hidden=true; $("flip").hidden=false; $("flip").innerHTML=cardHtml(won)+'<div class="back"></div>'; foot(); buzz(30); if(!calm) $("flip").animate([{opacity:0,scale:.94},{opacity:1,scale:1}],{duration:260,easing:"ease-out"}); };
 $("again").onclick=()=>{ if(mode==="trio") return start(); if(mode==="picked") return trio(); if(round.length<most) return roll(false); if(most>1) return trio(); go("選"); };
-$("draw").addEventListener("click",e=>{ if(e.target.closest("#pull,#again")) return; if(busy&&!e.target.closest("#shut")){ fast=true; anims.forEach(a=>{ try{a.finish()}catch{} }); waits.splice(0).forEach(f=>f()); return; } if(won&&mode!=="trio"&&e.target.closest(".card")) go(won.id); });
+$("draw").addEventListener("click",e=>{ if(e.target.closest("#pull,#again")) return; if(picker&&!e.target.closest("#shut")) return picker(+(e.target.closest(".stk")?.dataset.i??-1)); if(busy&&!e.target.closest("#shut")){ fast=true; anims.forEach(a=>{ try{a.finish()}catch{} }); waits.splice(0).forEach(f=>f()); return; } if(won&&mode!=="trio"&&e.target.closest(".card")) go(won.id); });
 $("draw").addEventListener("keydown",e=>{ if(!busy&&won&&e.target.matches(".card")&&(e.key==="Enter"||e.key===" ")){ e.preventDefault(); go(won.id); } });
 /* 帶我去：船往遠處開走，回來時再停回來 */
 $("ftGo").addEventListener("click",()=>{ const b=$("flip").querySelector(".sailin"); if(!won||!b) return; buzz(25); if(!calm) b.animate([{transform:"none"},{transform:"translate(20px,2px) scale(.97)",offset:.15},{transform:"translate(150px,-34px) scale(.3)",opacity:.9,offset:.7},{transform:"translate(172px,-38px) scale(.2)",opacity:0,offset:.8},{transform:"translate(-290px,0)",opacity:0,offset:.81},{transform:"translate(-290px,0)",opacity:1,offset:.82},{transform:"none"}],{duration:4200,easing:"ease-in-out"}); });
@@ -239,7 +256,7 @@ function back(){ if(from==="抽"&&won) return go("抽"); go(from==="選"?"選":"
 function route(h=hash()){ routed=location.hash; const was=view; if(h==="抽"&&!round.length&&!begin) h="";
   const s=byId.get(h), page=!!PAGES[h]; if((s&&was!=="shop")||(page&&was==="選")) from=was; else if(!s&&!(page&&was===h)) from=""; current=s||null; view=s?"shop":h==="抽"||h==="選"?h:page?h:"home";
   const over=view==="抽"||view==="選"||(page&&from==="選"); $("draw").hidden=!over; $("draw").classList.toggle("setting",view!=="抽"); if(view==="選"){ $("msg").textContent=""; sync(); document.querySelectorAll(".lid,.clasp").forEach(e=>e.style.visibility="hidden"); }
-  if(view!=="抽"&&busy){ fast=true; busy=0; clean(); round=[]; won=null; $("row9").innerHTML=""; }
+  if(view!=="抽"){ unlucky(); $("msg").classList.remove("ask"); } if(view!=="抽"&&busy){ fast=true; busy=0; picker?.(-1); clean(); round=[]; won=null; $("row9").innerHTML=""; }
   const open=!!s||!!PAGES[view]; $("sheet").hidden=$("dim").hidden=!open; $("sheet").classList.toggle("shop",!!s); $("dim").classList.toggle("clear",!!s); $("ban").innerHTML=s?banner(s):"";
   if(open){ const [t,sub,html]=s?shopPage(s):PAGES[view](); $("sh").innerHTML=t+(sub?`<small>${sub}</small>`:""); $("body").innerHTML=html; $("body").scrollTop=0; if(was!==view) $("sh").focus({preventScroll:true}); if(view==="名單"){ listHtml(); $("q").oninput=$("oo").onchange=listHtml; } if(view==="吃法") dietNote(); }
   if(s&&was!=="shop"&&from!=="抽"&&!calm) sail($("ban"),60); draw(); if(s) flyTo(s); if(view==="home"&&was!=="home") sync(); }
